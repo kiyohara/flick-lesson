@@ -121,14 +121,23 @@ dialog .danger { color: var(--key); background: var(--accent); border-color: var
 #target.single { font-size: 84px; line-height: 1.5; letter-spacing: 0; margin: 6px 0 10px; }
 #target .done { color: #aaa398; }
 #target .now { color: var(--ink); font-weight: 400; border-radius: 4px; background: var(--key); box-shadow: inset 0 0 0 1.5px var(--accent); }
-/* 濁点などの前の文字まで打てたところ */
-#target .now.half { color: var(--accent); }
 /* 小さい文字を大きさと位置で見分けられるよう、1文字のお題は原稿用紙のようなマスに入れる。 */
 #target.single span {
   display: inline-block; width: 1.5em; font-weight: 300; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line);
   background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px 7px) 50% / 1px 100% no-repeat,
     repeating-linear-gradient(90deg, var(--line) 0 3px, transparent 3px 7px) 50% / 100% 1px no-repeat, var(--key);
 }
+/* いま打った文字は、目で追っているお題の文字に重ねる。お題は淡くなり、足りない濁点などが残って見える。 */
+#target span { position: relative; }
+#target .now.half { color: #dcb5ae; }
+#target .hollow { color: transparent !important; }
+.live { position: absolute; left: 0; color: var(--ink); font-weight: inherit; white-space: pre; }
+#target.single .live { width: 100%; text-align: center; }
+.live.wrong { color: var(--accent); }
+.live b { position: absolute; left: calc(50% + .16em); top: 0; font-weight: inherit; color: var(--accent); opacity: 0; }
+/* 打ち終えた文字は、その場から左上へ抜けていく。 */
+#gone { position: fixed; z-index: 4; pointer-events: none; font-weight: 300; line-height: 1; }
+#gone .live { position: relative; display: block; color: var(--accent); }
 #hint { font-size: 16px; letter-spacing: .06em; min-height: 1.6em; }
 #message { margin-top: 10px; font-size: 14px; letter-spacing: .06em; min-height: 1.6em; color: var(--soft); }
 #message.ng { color: var(--accent); }
@@ -164,9 +173,11 @@ dialog .danger { color: var(--key); background: var(--accent); border-color: var
 .key.side.unused { visibility: hidden; }
 .key.down { background: var(--line); color: var(--ink); z-index: 2; }
 .petal {
-  position: absolute; width: 100%; height: 100%; display: none; place-items: center;
+  position: absolute; width: 100%; height: 100%; display: none; place-items: center; pointer-events: none;
   border-radius: 6px; background: var(--key); border: 1px solid var(--line); font-size: 22px;
 }
+/* 押すだけのキーは、押したことが分かるよう反転する。 */
+.key.act.down { background: var(--ink); border-color: var(--ink); color: var(--key); transform: translateY(1px) scale(.92); }
 .key.down .petal { display: grid; }
 .petal.on { background: var(--ink); border-color: var(--ink); color: var(--key); }
 .petal[data-dir="1"] { right: 100%; } .petal[data-dir="2"] { bottom: 100%; }
@@ -437,6 +448,7 @@ function makeKey(row, place, className, label, name) {
   key.name = name; // 案内の文で使う呼び名
   [key.style.gridColumn, key.style.gridRow] = place;
   key.append(...label);
+  key.classList.toggle("act", row.length === 1);
   row.slice(1).forEach((char, n) => {
     const petal = document.createElement("span");
     petal.className = "petal";
@@ -808,13 +820,80 @@ function meter() {
 // 今の文字に印を付け、ガイドの待ち時間を数え直す。
 function next() {
   $("target").querySelectorAll("span").forEach((span, i) =>
-    span.className = i < position ? "done" : i > position ? "" : stage ? "now half" : "now");
+    span.className = (i < position ? "done" : i > position ? "" : "now") + (span.classList.contains("hollow") ? " hollow" : ""));
   meter();
+  showTyped(undefined, stage > 0);
   clearTimeout(guideTimer);
   guided = false;
   showGuide();
   showHint();
   guideTimer = setTimeout(hesitate, HESITATION);
+}
+
+// 手応えの動き。どれも短く、次の入力を待たせない。
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const move = (node, frames, duration) => calm.matches || node.animate(frames, { duration, easing: "ease-out" });
+const scales = (...list) => list.map(scale => ({ transform: `scale(${scale})` }));
+const SWAY = [0, -4, 3, -1, 0].map(x => ({ transform: `translateX(${x}px)` }));
+
+const plain = text => text.replaceAll("♪", "♪\uFE0E").replaceAll(SPACE, "\u00a0");
+const cell = i => $("target").querySelectorAll("span")[i];
+
+// 入力中の文字を、お題の今の文字に重ねる。wrong は打ち間違えた文字で、「゛゜小」などなら空。
+function showTyped(wrong, moved) {
+  const span = cell(position), char = chars[position], typed = stage ? formsOf(char)[stage - 1] : "";
+  span.querySelector(".live")?.remove();
+  const text = wrong || typed || (wrong === "" ? char : "");
+  span.className = !text ? "now" : wrong || typed ? "now half" : "now hollow";
+  if (!text) return;
+  const live = element("b", plain(text), wrong ? "live wrong" : "live");
+  span.prepend(live);
+  if (moved) transform(live, typed);
+  if (wrong === undefined) return;
+  // 間違いや、変えられない文字では首を振り、少し置いて元の表示に戻る。
+  move(live, SWAY, 280);
+  setTimeout(() => live.isConnected && chars[position] === char && cell(position) === span && showTyped(), 650);
+}
+
+// 打ち終えた文字の変化を、その場で見せてから薄くする。
+function land(span, char) {
+  span.querySelector(".live")?.remove();
+  const live = element("b", plain(char), "live");
+  span.prepend(live);
+  span.classList.add("hollow");
+  setTimeout(() => { live.remove(); span.classList.remove("hollow"); }, 300);
+  transform(live, char);
+}
+
+// 次のお題はすぐに出し、打ち終えた文字は変化しながら左上へ抜ける。
+function leave(span, char) {
+  const box = span.getBoundingClientRect(), size = parseFloat(getComputedStyle(span).fontSize);
+  $("gone")?.remove();
+  if (calm.matches) return;
+  const gone = element("div", ""), live = element("b", plain(char), "live");
+  gone.id = "gone";
+  gone.append(live);
+  Object.assign(gone.style, { left: `${box.left + (box.width - size) / 2}px`, top: `${box.top + (box.height - size) / 2}px`, fontSize: `${size}px` });
+  document.body.append(gone);
+  transform(live, char);
+  const x = single() ? -1.35 : -.5, y = single() ? -.2 : -1.1;
+  gone.animate([{ opacity: 1, transform: "none" }, { opacity: 1, transform: `translate(${x * .9}em, ${y * .9}em) scale(.7)`, offset: .5 }, { opacity: 0, transform: `translate(${x}em, ${y}em) scale(.6)` }],
+    { duration: 420, easing: "ease-out" }).onfinish = () => gone.remove();
+}
+
+// 打った文字は軽く弾む。「つ」から「っ」は縮み、濁点と半濁点は外から飛んできて付き、大文字は伸びる。
+function transform(node, char) {
+  const mark = { "\u3099": "゛", "\u309A": "゜" }[char.normalize("NFD")[1]];
+  if (small(char)) {
+    node.style.transformOrigin = "50% 85%";
+    return move(node, scales("1.4", ".82", "1.06", "1"), 260);
+  }
+  if (/[A-Z]/.test(char)) return move(node, scales(".7", "1.16", ".97", "1"), 240);
+  if (!mark) return move(node, scales("1.2", "1"), 140);
+  move(node, scales(".78", "1.16, .9", ".96, 1.04", "1"), 280);
+  const drop = element("b", mark);
+  node.append(drop);
+  move(drop, [{ opacity: 0, transform: "translate(.3em, -.4em) scale(1.8)" }, { opacity: 1, transform: "none", offset: .5 }, { opacity: 0, transform: "scale(1.3)" }], 280);
 }
 
 // 単語と文では、手が止まったときだけ打ち方を言葉でも示す。面の切り替えは気づきにくいので、いつも示す。
@@ -885,17 +964,22 @@ function answer(stroke) {
     stumble();
     Sound.play("wrong");
     say([MARK, CASE, SPACE].includes(stroke) ? `「${stroke === SPACE ? "空白" : stroke}」が押されました` : `「${stroke}」が入力されました`, "ng");
+    showTyped([MARK, CASE, SPACE].includes(stroke) ? "" : stroke);
     help();
     return;
   }
   if ($("message").className === "ng") say("", "");
   const last = stage === formsOf(char).length - 1 && position === chars.length - 1;
-  Sound.play(last && index === items.length - 1 ? "finish" : last && !single() ? "clear" : "tap");
+  Sound.play(last && index === items.length - 1 ? "finish" : last && !single() ? "clear" : [MARK, CASE].includes(stroke) ? "change" : "tap");
   strokes++;
+  if ([MARK, CASE].includes(stroke)) move(keyFor(stroke), [{ boxShadow: "0 0 0 0 #8c4a4266" }, { boxShadow: "0 0 0 9px #8c4a4200" }], 320);
   if (++stage < formsOf(char).length) return next();
   typed++;
   record(char, missed ? 1 : stalled ? STALL : 0);
-  if (++position < chars.length) return letter();
+  const span = cell(position);
+  if (++position < chars.length || index === items.length - 1) land(span, char);
+  else leave(span, char);
+  if (position < chars.length) return letter();
   // 待たずに次のお題を出す。正解の表示は次のお題と並べて短く残す。
   const [text, caption] = items[index];
   if (++index === items.length) return finish();
@@ -911,7 +995,7 @@ function finish() {
   guided = false;
   showGuide();
   $("hint").textContent = "";
-  $("target").querySelectorAll("span").forEach(span => span.className = "done");
+  $("target").querySelectorAll("span").forEach(span => span.className = span.classList.contains("hollow") ? "done hollow" : "done");
   meter();
   const hard = [...weak].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([char]) => char);
   const after = base && following(base), accuracy = (typed - misses) / typed;
@@ -943,8 +1027,24 @@ function show(touch, dir) {
   touch.key.querySelectorAll(".petal").forEach(p => p.classList.toggle("on", +p.dataset.dir === dir));
 }
 
+// 触れた場所に最も近いキー。キーの隙間や縁の少し外でも、押したことにする。
+const REACH = 24;
+function keyAt(x, y) {
+  const wanted = index < items.length && keyFor(needed());
+  let best, least = REACH;
+  for (const key of keys) {
+    if (key.hidden || key.matches(".marks.unused, .side.unused")) continue;
+    // 沈む動きの途中でも変わらない、置き場所そのもので測る。
+    const left = key.offsetLeft, top = key.offsetTop;
+    let far = Math.hypot(Math.max(left - x, 0, x - left - key.offsetWidth), Math.max(top - y, 0, y - top - key.offsetHeight));
+    if (far && key === wanted) far = Math.max(.1, far - 6); // 隙間では、いま打つキーを優先する
+    if (far < least) [best, least] = [key, far];
+  }
+  return best;
+}
+
 $("keys").addEventListener("pointerdown", e => {
-  const key = e.target.closest(".key");
+  const key = keyAt(e.clientX, e.clientY);
   if (!key) return;
   startedAt ??= performance.now();
   // 次のキーに触れたら、まだ離していない前の文字を先に確定する。
@@ -953,6 +1053,12 @@ $("keys").addEventListener("pointerdown", e => {
   $("keys").setPointerCapture(e.pointerId);
   active.set(e.pointerId, { key, x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
   key.classList.add("down");
+  // 「゛゜小」など向きのないキーは、離すのを待たずに確定する。短く触れても見えるよう、色はゆっくり戻す。
+  if (key.row.length === 1) {
+    active.get(e.pointerId).used = true;
+    key.animate([{ background: "#3a3733", color: "#fffefb" }, { background: "#3a3733", color: "#fffefb", offset: .4 }, {}], 320);
+    answer(key.row[0]);
+  }
   showGuide();
 });
 function track(e) {
@@ -968,14 +1074,14 @@ function lift(id) {
   active.delete(id);
   show(touch, 0);
   touch.key.classList.remove("down");
+  if (touch.used) move(touch.key, scales(".92", "1.05", ".985", "1"), 240);
   showGuide();
   return touch;
 }
 function commit(id) {
   const touch = lift(id);
-  if (!touch) return;
-  // 「゛゜小」は向きがないので、指が少し動いてもタップとして扱う。
-  const stroke = touch.key.row[touch.key.row.length > 1 ? directionOf(touch.dx, touch.dy) : 0];
+  if (!touch || touch.used) return;
+  const stroke = touch.key.row[directionOf(touch.dx, touch.dy)];
   if (stroke) answer(stroke);
 }
 $("keys").addEventListener("pointermove", track);
