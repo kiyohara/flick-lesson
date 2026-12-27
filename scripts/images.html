@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100vw; height: 100vh; overflow: hidden; background: #f7f5f0; }
+body { display: grid; place-content: center; justify-items: center; color: #3a3733; font-family: "Hiragino Sans", sans-serif; font-weight: 300; }
+svg { fill: none; stroke: #3a3733; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.card svg { width: 190px; height: 190px; }
+h1 { margin-top: 14px; font-size: 78px; font-weight: 300; letter-spacing: .04em; }
+p { margin-top: 26px; font-size: 32px; letter-spacing: .1em; color: #6b665e; }
+.icon svg { width: 74vmin; height: 74vmin; }
+</style>
+<body></body>
+<script src="../public/icons.js"></script>
+<script>
+// 共有カードは、正方形に切り取られても文字が残るよう、中央の 630px に収める。
+const card = location.hash === "#card", logo = `<svg viewBox="0 0 48 48">${ICONS["ながれぼし"]}</svg>`;
+document.body.className = card ? "card" : "icon";
+document.body.innerHTML = card ? `${logo}<h1>flick lesson♪&#xFE0E;</h1><p>iPhone のフリック入力を練習</p>` : logo;
+</script>

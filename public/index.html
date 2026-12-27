@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>flick lesson♪</title>
+<meta name="description" content="iPhone のフリック入力を、短い言葉から少しずつ練習できます。">
+<meta name="theme-color" content="#f7f5f0">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="flick lesson♪">
+<meta property="og:title" content="flick lesson♪">
+<meta property="og:description" content="iPhone のフリック入力を、短い言葉から少しずつ練習できます。">
+<meta property="og:url" content="https://kiyohara.github.io/flick-lesson/">
+<meta property="og:image" content="https://kiyohara.github.io/flick-lesson/images/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-title" content="flick lesson">
+<link rel="icon" href="images/icon-192.png">
+<link rel="apple-touch-icon" href="images/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root { --paper: #f7f5f0; --board: #ebe7df; --key: #fffefb; --line: #d9d4c9; --ink: #3a3733; --soft: #6b665e; --accent: #8c4a42; }
+* { box-sizing: border-box; margin: 0; }
+html, body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
+body {
+  display: flex; flex-direction: column; background: var(--paper); color: var(--ink);
+  font-family: "Hiragino Sans", sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
+[hidden] { display: none !important; }
+button { font: 400 15px "Hiragino Sans", sans-serif; letter-spacing: .06em; color: inherit; background: none; border: 0; touch-action: manipulation; }
+button:active { opacity: .6; }
+.screen { flex: 1; min-height: 0; padding: max(12px, env(safe-area-inset-top)) 20px 12px; }
+/* コース選択と結果は、画面が短い端末ではこの中だけスクロールする。 */
+.scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.scroll > * { max-width: 420px; margin-left: auto; margin-right: auto; }
+h1 { font-size: 20px; font-weight: 400; letter-spacing: .1em; text-align: center; }
+h2 { margin-top: 22px; padding-bottom: 6px; font-size: 13px; font-weight: 400; letter-spacing: .12em; color: var(--soft); border-bottom: 1px solid var(--line); }
+#home h1 { margin-top: 14px; margin-bottom: 18px; }
+#home h1.title { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 22px; letter-spacing: .06em; }
+.title svg { width: 30px; height: 30px; fill: none; stroke: #57524b; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.primary { display: block; width: 100%; padding: 14px 18px; color: var(--key); background: var(--ink); border-radius: 6px; text-align: center; }
+.primary small { display: block; margin-top: 4px; font-size: 12px; color: #d9d4c9; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+#home h2 { border: 0; padding: 0; }
+.course { position: relative; display: flex; flex-direction: column; align-items: center; padding: 24px 8px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--key); font-size: 13px; letter-spacing: 0; }
+.course .icons { display: flex; gap: 8px; height: 46px; margin-bottom: 10px; }
+.course svg { width: 46px; height: 46px; fill: none; stroke: #57524b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.course .three svg { width: 42px; }
+.course .words { margin-top: 5px; font-size: 11px; color: var(--soft); }
+.course .badge { position: absolute; top: 6px; right: 9px; font-size: 11px; color: var(--accent); }
+.stars { display: inline-flex; gap: 1px; }
+.course .stars { vertical-align: -2px; margin-right: 4px; }
+.stars svg, .course .stars svg { width: 14px; height: 14px; fill: none; stroke: #57524b; stroke-width: 1.6; stroke-linejoin: round; }
+.stars svg.off { stroke: #b9b2a5; }
+.stars svg.off path { fill: none; }
+#result .stars { display: flex; justify-content: center; gap: 8px; margin-top: 20px; margin-bottom: -4px; }
+#result .stars svg { width: 34px; height: 34px; stroke-width: 1.3; }
+.music { display: inline-flex; align-items: center; gap: 6px; padding: 12px 0 12px 12px; font-size: 12px; color: var(--soft); }
+.music svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.music .slash { display: none; }
+.music[aria-pressed="false"] .slash { display: inline; }
+.music[aria-pressed="false"] { opacity: .75; }
+#home .tools { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: -4px; margin-bottom: -14px; }
+.quiet { padding: 12px 12px 12px 0; font-size: 12px; color: var(--soft); }
+#home .focus { margin-top: 10px; padding-top: 11px; padding-bottom: 11px; }
+.focus small { display: block; margin-top: 3px; font-size: 12px; color: var(--soft); }
+#focus .tools { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin-top: -4px; }
+#focus h1 { margin-top: 2px; margin-bottom: 18px; }
+#focus h2 { margin-top: 28px; }
+#focus .note { margin-top: 12px; font-size: 13px; line-height: 1.8; color: var(--soft); }
+#focus .row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.row p { flex: 1; min-width: 0; font-size: 17px; letter-spacing: .04em; overflow-wrap: anywhere; }
+.row p span { margin-left: 10px; font-size: 13px; letter-spacing: 0; color: var(--soft); }
+.row small { display: block; margin-top: 3px; font-size: 12px; letter-spacing: 0; color: var(--accent); }
+.small { flex: none; min-width: 64px; min-height: 40px; padding: 0 12px; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; background: var(--key); }
+#focus form { display: flex; gap: 8px; margin-top: 12px; }
+/* 16px より小さいと、iPhone の Safari が入力時に画面を拡大する。 */
+#focus input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--key); border: 1px solid var(--line); border-radius: 6px; -webkit-user-select: text; user-select: text; -webkit-appearance: none; }
+#focus input:focus { outline: none; border-color: var(--soft); }
+#focus .status { min-height: 1.8em; margin-top: 8px; font-size: 13px; line-height: 1.8; }
+#focus .status button { margin-left: 10px; padding: 6px 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+#home .tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 11px 0 10px; margin-bottom: -1px; font-size: 14px; letter-spacing: .1em; color: var(--soft); border-bottom: 2px solid transparent; }
+.tabs [aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+#home .guide { text-align: center; font-size: 14px; line-height: 1.7; }
+#home .all { margin-top: 14px; }
+#home .share { display: block; min-height: 44px; margin: 22px auto 0; padding: 12px 20px; }
+.plain { display: block; width: 100%; padding: 13px 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--key); text-align: center; }
+.course:disabled { opacity: .4; }
+.course .badge.none { color: var(--soft); }
+.course .badge.reset { padding: 1px 6px; border: 1px solid var(--accent); border-radius: 4px; }
+@media (max-width: 350px) { .course { padding-left: 2px; padding-right: 2px; } .course .three { gap: 2px; } .course .three svg { width: 38px; } .course .words { font-size: 10px; } }
+dialog { width: min(320px, calc(100% - 40px)); margin: auto; padding: 24px 20px 20px; color: var(--ink); background: var(--paper); border: 0; border-radius: 10px; text-align: center; }
+dialog::backdrop { background: #3a373366; }
+dialog p { font-size: 15px; line-height: 1.8; }
+dialog div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+dialog button { outline: none; }
+dialog .danger { color: var(--key); background: var(--accent); border-color: var(--accent); }
+#practice .side { justify-self: end; display: flex; align-items: center; }
+#practice { display: flex; flex-direction: column; text-align: center; padding: 0; touch-action: none; }
+#practice header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: max(4px, env(safe-area-inset-top)) 16px 0; font-size: 14px; letter-spacing: .06em; }
+#back { justify-self: start; padding: 12px 12px 12px 0; font-size: 14px; color: var(--soft); }
+#count { font-size: 13px; letter-spacing: .12em; color: var(--soft); }
+#bar { position: relative; height: 2px; margin: 0 16px; background: var(--line); }
+#bar span { position: absolute; inset: 0; transition: transform .4s cubic-bezier(.3, .9, .4, 1); }
+#bar .fill { background: var(--accent); transform-origin: 0 50%; }
+/* 星をのせた、メーターと同じ幅の帯ごと動かす。 */
+#bar svg { position: absolute; left: -12px; top: -11px; width: 24px; height: 24px; fill: none; stroke: #57524b; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 8px 16px; }
+#play { width: 100%; }
+#caption { min-height: 1.6em; font-size: 14px; letter-spacing: .08em; color: var(--soft); }
+/* 折り返しは文節の区切り（wbr）だけで行う。 */
+#target {
+  margin: 6px 0 12px; font-size: 28px; line-height: 1.8; letter-spacing: .04em; font-weight: 300;
+  word-break: keep-all; line-break: strict; text-wrap: balance; color: var(--soft);
+}
+#target.short { font-size: 40px; }
+#target.single { font-size: 84px; line-height: 1.5; letter-spacing: 0; margin: 0; }
+#target .done { color: #aaa398; }
+#target .now { color: var(--ink); font-weight: 400; box-shadow: inset 0 -2px var(--accent); }
+/* 濁点などの前の文字まで打てたところ */
+#target .now.half { color: var(--accent); }
+#target.single .now { font-weight: 300; box-shadow: none; }
+#hint { font-size: 16px; letter-spacing: .06em; min-height: 1.6em; }
+#message { margin-top: 10px; font-size: 14px; letter-spacing: .06em; min-height: 1.6em; color: var(--soft); }
+#message.ng { color: var(--accent); }
+#result h1 { margin-top: 24px; }
+#result .name { margin-top: 8px; text-align: center; font-size: 14px; color: var(--soft); }
+#result dl { display: grid; grid-template-columns: auto 1fr; margin-top: 24px; margin-bottom: 28px; border-top: 1px solid var(--line); }
+#result dt, #result dd { padding: 13px 2px; border-bottom: 1px solid var(--line); }
+#result dt { font-size: 14px; line-height: 27px; color: var(--soft); }
+#result dd { text-align: right; font-size: 18px; line-height: 27px; letter-spacing: .06em; }
+#result .plain { margin-top: 10px; }
+#result .best { display: block; font-size: 12px; line-height: 1.5; color: var(--soft); }
+/* 左右の列は空ける。iPhone 本物の配列に近く、画面端の「戻る」操作にも重なりにくい。 */
+#keys {
+  display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 54px;
+  touch-action: none; gap: 6px; padding: 8px 6px calc(10px + env(safe-area-inset-bottom)); background: var(--board);
+}
+.key {
+  position: relative; display: grid; place-items: center; border-radius: 6px;
+  background: var(--key); border: 1px solid var(--line); font-size: 22px;
+}
+/* あ〜わの10キーは、キーボードと分かるように常に出し、使わないものは淡くする。
+   「゛゜小」と「、。?!」は使わないコースでは隠し、場所だけ空ける。 */
+.key.unused { background: #f3f0e9; color: #a19a8e; }
+.key.marks.unused { visibility: hidden; }
+.key.unused.down { background: var(--line); }
+.key.marks { font-size: 15px; letter-spacing: .1em; }
+.key.mark { letter-spacing: -.3em; text-indent: -.3em; }
+.key.wide { font-size: 15px; letter-spacing: .06em; }
+.key.digit { align-content: center; line-height: 1.15; }
+.key.digit small { font-size: 10px; letter-spacing: .1em; color: var(--soft); }
+.key.digit.unused small { color: inherit; }
+.key.side { font-size: 13px; background: #ddd8cd; }
+.key.side.unused { visibility: hidden; }
+.key.down { background: var(--line); color: var(--ink); z-index: 2; }
+.petal {
+  position: absolute; width: 100%; height: 100%; display: none; place-items: center;
+  border-radius: 6px; background: var(--key); border: 1px solid var(--line); font-size: 22px;
+}
+.key.down .petal { display: grid; }
+.petal.on { background: var(--ink); border-color: var(--ink); color: var(--key); }
+.petal[data-dir="1"] { right: 100%; } .petal[data-dir="2"] { bottom: 100%; }
+.petal[data-dir="3"] { left: 100%; } .petal[data-dir="4"] { top: 100%; }
+/* 戸惑ったときのガイド。入力を受け取らず、動かすのは transform と opacity だけにする。 */
+#guide { position: fixed; width: 0; height: 0; z-index: 5; pointer-events: none; }
+/* 丸いカーソルがキーを押し、フリックの向きへ伸びて弾み、入力される文字に変わる。 */
+#guide * { position: absolute; }
+#guide .ring, #guide .slide, #guide .dot, #guide .dot svg, #guide .dest, .key.guided { animation: 2.4s ease-in-out infinite both; }
+#guide .ring {
+  left: -30px; top: -30px; width: 60px; height: 60px; border: 1.5px solid var(--accent); border-radius: 50%;
+  animation-name: ring;
+}
+#guide .path { width: 0; height: 0; transform: rotate(var(--turn)); }
+/* キーフレームの中で var() を使うと iPhone の Safari で消えるため、移動量は幅に対する割合で表す。 */
+#guide .slide { width: var(--dist); height: 0; animation-name: slide; }
+#guide .dot {
+  left: -23px; top: -23px; width: 46px; height: 46px; border-radius: 50%; background: var(--accent);
+  animation-name: dot;
+}
+#guide .dot svg { left: 11px; top: 11px; width: 24px; height: 24px; animation-name: chevron; }
+#guide .dest {
+  left: calc(var(--dx) - 23px); top: calc(var(--dy) - 23px); width: 46px; height: 46px;
+  display: grid; place-items: center; font-size: 22px; color: var(--key); animation-name: dest;
+}
+#guide[data-dir="0"] .dot { animation-name: tap; }
+#guide[data-dir="0"] .dot svg { display: none; }
+.key.guided { animation-name: press; }
+@keyframes slide {
+  0%, 32% { transform: none; }
+  41% { transform: translateX(50%); }
+  50% { transform: translateX(106%); }
+  58% { transform: translateX(98%); }
+  66%, 100% { transform: translateX(100%); }
+}
+@keyframes dot {
+  0% { opacity: 0; transform: scale(0); }
+  10% { opacity: .88; transform: scale(1.12); }
+  16% { opacity: .88; transform: none; }
+  26%, 32% { opacity: .88; transform: scale(.8); }
+  41% { opacity: .88; transform: scale(1.6, .72); }
+  50% { opacity: .88; transform: scale(.86, 1.12); }
+  58% { opacity: .88; transform: scale(1.05, .97); }
+  66%, 85% { opacity: .88; transform: none; }
+  94%, 100% { opacity: 0; transform: scale(0); }
+}
+@keyframes tap {
+  0% { opacity: 0; transform: scale(0); }
+  10% { opacity: .88; transform: scale(1.12); }
+  16% { opacity: .88; transform: none; }
+  26%, 32% { opacity: .88; transform: scale(.76); }
+  42% { opacity: .88; transform: scale(1.14); }
+  50% { opacity: .88; transform: scale(.96); }
+  58%, 85% { opacity: .88; transform: none; }
+  94%, 100% { opacity: 0; transform: scale(0); }
+}
+@keyframes chevron { 0%, 40% { opacity: 1; } 48%, 100% { opacity: 0; } }
+@keyframes dest {
+  0%, 46% { opacity: 0; transform: scale(.3); }
+  56% { opacity: 1; transform: scale(1.18); }
+  66%, 85% { opacity: 1; transform: none; }
+  93%, 100% { opacity: 0; transform: scale(.3); }
+}
+@keyframes ring {
+  0%, 28% { opacity: 0; transform: scale(.7); }
+  32% { opacity: .7; }
+  54%, 100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes press {
+  0%, 19% { transform: none; }
+  26%, 32% { transform: scale(.92); }
+  41% { transform: scale(1.03); }
+  49%, 100% { transform: none; }
+}
+/* iPhone SE など、縦が短い画面 */
+@media (max-height: 600px) {
+  #back { padding-top: 7px; padding-bottom: 7px; }
+  #target { font-size: 24px; line-height: 1.6; margin: 2px 0 6px; }
+  #target.short { font-size: 34px; }
+  #message { margin-top: 2px; }
+  #keys { grid-auto-rows: 50px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #guide *, .key.guided { animation-play-state: paused !important; animation-delay: -1.8s !important; }
+}
+</style>
+</head>
+<body>
+<main id="home" class="screen scroll"></main>
+<main id="practice" class="screen" hidden>
+  <header><button id="back">‹ コース</button><span id="name"></span><span class="side"><span id="count"></span><button class="music"></button></span></header>
+  <div id="bar" aria-hidden="true"><span class="fill"></span><span class="runner"></span></div>
+  <div id="stage"><div id="play">
+    <p id="caption"></p><p id="target"></p><p id="hint"></p><p id="message" role="status"></p>
+  </div></div>
+</main>
+<div id="keys" hidden></div>
+<main id="focus" class="screen scroll" hidden></main>
+<main id="result" class="screen scroll" hidden></main>
+<dialog id="confirm"><p></p><div><button class="plain">やめる</button><button class="plain danger">リセット</button></div></dialog>
+<div id="guide" aria-hidden="true" hidden>
+  <span class="ring"></span>
+  <span class="path"><span class="slide"><span class="dot"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="#fffefb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span></span>
+  <span class="dest"></span>
+</div>
+<script src="icons.js"></script>
+<script src="words.js"></script>
+<script src="sound.js"></script>
+<script>
+"use strict";
+// iPhone のかなキーボードの3つの面。配列と、面を切り替える順は、iOS 18 の標準キーボードで打って確かめた。
+// 1キーの文字は「タップ・左・上・右・下」の順。最後の1つは「゛゜小」「a/A」のように、直前の文字を変えるキー。
+const MARK = "゛゜小", CASE = "a/A", SWITCH = "切り替え", SPACE = " ";
+const PLANES = {
+  かな: { next: "英字", label: "あいう", rows: [..."あいうえお かきくけこ さしすせそ たちつてと なにぬねの はひふへほ まみむめも や（ゆ）よ らりるれろ わをんー 、。？！".split(" ").map(row => [...row]), [MARK]] },
+  英字: { next: "数字", label: "ABC", rows: [..."@#/&_ abc def ghi jkl mno pqrs tuv wxyz '\"() .,?!".split(" ").map(row => [...row]), [CASE]] },
+  数字: { next: "かな", label: "☆123", rows: "1☆♪→ 2¥$€ 3%°# 4○*・ 5+×÷ 6<=> 7「」: 8〒々〆 9^|\\ 0〜… .,-/ ()[]".split(" ").map(row => [...row]) },
+};
+const PLACES = [[2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [3, 4], [4, 4], [2, 4]];
+const inPlane = (name, stroke) => stroke === SPACE || PLANES[name].rows.some(row => row.includes(stroke));
+const MOVES = ["タップ", "左へフリック", "上へフリック", "右へフリック", "下へフリック"];
+// 「゛゜小」を押すたびに変わる順。iPhone（iOS 18）のかなキーボードで確かめた並び。
+const CHANGES = "かが きぎ くぐ けげ こご さざ しじ すず せぜ そぞ ただ ちぢ つっづ てで とど はばぱ ひびぴ ふぶぷ へべぺ ほぼぽ あぁ いぃ うぅ えぇ おぉ やゃ ゆゅ よょ".split(" ").map(c => [...c]);
+
+// 一覧のタブ。コースに level がなければ初級。
+const LEVELS = ["初級", "中級", "上級"];
+const levelOf = c => c.level ?? "初級";
+
+// 文字のコースは chars、単語と文のコースは items（[打つかな, 見出し]。「|」は折り返してよい位置）。
+const COURSES = [
+  { id: "k1", icons: "あいす かさ", group: "文字", name: "あ行・か行", chars: "あいうえおかきくけこ" },
+  { id: "k2", icons: "さくらんぼ つき ねこ", group: "文字", name: "さ行・た行・な行", chars: "さしすせそたちつてとなにぬねの" },
+  { id: "k3", icons: "ほん めがね", group: "文字", name: "は行・ま行", chars: "はひふへほまみむめも" },
+  { id: "k4", icons: "やま りんご わっふる", group: "文字", name: "や行・ら行・わ行", chars: "やゆよらりるれろわをんー" },
+  { id: "k5", icons: "ぶどう きゃんどる", group: "文字", name: "濁点と小さい文字", chars: "がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽぁぃぅぇぉっゃゅょ",
+    // 数が多いので、毎回種類ごとに選んで出す。
+    pick: ["がぎぐげござじずぜぞだぢづでどばびぶべぼ", 6, "ぱぴぷぺぽ", 2, "っゃゅょ", 4, "ぁぃぅぇぉ", 2] },
+  { id: "w1", icons: "いえ", group: "単語", name: "あ行・か行の言葉", items: [
+    ["いえ", "家"], ["あき", "秋"], ["えき", "駅"], ["かお", "顔"], ["こえ", "声"], ["いけ", "池"], ["あかい", "赤い"], ["おおきい", "大きい"]] },
+  { id: "w2", icons: "さかな", group: "単語", name: "な行までの言葉", items: [
+    ["つき", "月"], ["ねこ", "猫"], ["いと", "糸"], ["さかな", "魚"], ["さとう", "砂糖"], ["せかい", "世界"], ["たのしい", "楽しい"], ["あたたかい", "温かい"]] },
+  { id: "w3", icons: "さくら", group: "単語", name: "すべての行の言葉", items: [
+    ["さくら", "桜"], ["ひかり", "光"], ["ほしそら", "星空"], ["ゆきのあさ", "雪の朝"], ["やわらかい", "柔らかい"], ["あたたかい|のみもの", "温かい飲み物"]] },
+  { id: "w4", icons: "きっぷ", group: "単語", name: "濁点と小さい文字の言葉", items: [
+    ["きっぷ", "切符"], ["ざっし", "雑誌"], ["おみやげ", "お土産"], ["でんしゃ", "電車"], ["しゃしん", "写真"], ["りょこう", "旅行"], ["ぎゅうにゅう", "牛乳"], ["ちょこれーと", "チョコレート"]] },
+  { id: "s1", icons: "てんき", group: "文", name: "短い文", all: true, items: [
+    ["きょうは、|いい|てんきですね。", "今日は、いい天気ですね。"],
+    ["えきに|ついたら、|れんらくしてね。", "駅に着いたら、連絡してね。"],
+    ["ふゆのあさ、|しろい|いきを|はいた。", "冬の朝、白い息を吐いた。"]] },
+  { id: "s2", icons: "おちゃ", group: "文", name: "少し長い文", all: true, items: [
+    ["やまのうえの|ほしは、|いつもより|ちかく|みえた。", "山の上の星は、いつもより近く見えた。"],
+    ["がっこうの|かえりに、|ほんやさんに|よりました。", "学校の帰りに、本屋さんに寄りました。"],
+    ["ちょっと|きゅうけいして、|おちゃに|しませんか？", "ちょっと休憩して、お茶にしませんか？"]] },
+
+  // 中級と上級。plane は始めに出す面、words は絵の下に添える言葉。
+  { id: "e1", level: "中級", plane: "英字", icons: "りんご ほん ねこ", words: "apple・book・cat", group: "英字と数字", name: "a から i", chars: "abcdefghi" },
+  { id: "e2", level: "中級", plane: "英字", icons: "かぎ つき えんぴつ", words: "key・moon・pencil", group: "英字と数字", name: "j から r", chars: "jklmnopqr" },
+  { id: "e3", level: "中級", plane: "英字", icons: "ほし おちゃ かさ", words: "star・tea・umbrella", group: "英字と数字", name: "s から z", chars: "stuvwxyz" },
+  { id: "e4", level: "中級", plane: "英字", icons: "もじ", words: "A・B・C", group: "英字と数字", name: "大文字", chars: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", pick: ["ABCDEFGHI", 4, "JKLMNOPQR", 4, "STUVWXYZ", 4] },
+  { id: "e5", level: "中級", plane: "数字", icons: "かれんだー", words: "1・2・3", group: "英字と数字", name: "数字", chars: "1234567890" },
+  { id: "e6", level: "中級", plane: "英字", icons: "てんき", words: "rain・sky", group: "言葉", name: "短い英単語", items: [
+    ["sky", "空"], ["tea", "お茶"], ["moon", "月"], ["rain", "雨"], ["book", "本"], ["leaf", "葉"], ["quiet", "静かな"], ["window", "窓"]] },
+  { id: "e7", level: "中級", plane: "英字", icons: "さくら", words: "April", group: "言葉", name: "大文字で始まる言葉", items: [
+    ["Hello", "こんにちは"], ["Japan", "日本"], ["Kyoto", "京都"], ["April", "4月"], ["Sunday", "日曜日"], ["Friday", "金曜日"], ["English", "英語"], ["Thank you", "ありがとう"]] },
+  { id: "e8", level: "中級", plane: "数字", icons: "とけい", words: "7:45", group: "言葉", name: "数字の並び", items: [
+    ["100", "百"], ["365", "1年の日数"], ["7:45", "朝の時刻"], ["18:30", "夕方の時刻"], ["3.14", "円周率"], ["12/24", "日付"], ["2,980", "値段"], ["1,000", "千"]] },
+  { id: "e9", level: "中級", plane: "英字", icons: "きっぷ", words: "No.12", group: "言葉", name: "英字と数字", items: [
+    ["A4", "紙の大きさ"], ["3D", "立体"], ["No.12", "12番"], ["May 5", "5月5日"], ["10 am", "午前10時"], ["page 28", "28ページ"], ["2 cats", "2匹の猫"], ["Room 301", "301号室"]] },
+  { id: "a1", level: "上級", plane: "英字", icons: "きごう", words: "@・#・?", group: "記号", name: "英字の面の記号", chars: "@#/&_'\"().,?!" },
+  { id: "a2", level: "上級", plane: "数字", icons: "おんぷ", words: "☆・♪・%", group: "記号", name: "数字の面の記号", chars: "☆♪→¥$€%°○*・+×÷<=>「」:〜…-[]",
+    pick: ["☆♪→○*・", 4, "¥$€%°", 3, "+×÷<=>", 4, "「」:〜…-[]", 4] },
+  { id: "a3", level: "上級", icons: "とけい", words: "10時", group: "混ざった言葉", name: "かなと数字", all: true, items: [
+    ["3がつ", "3月"], ["10じ", "10時"], ["2かい", "2階"], ["5ふん", "5分"], ["100えん", "100円"], ["24にち", "24日"], ["1ねんせい", "1年生"], ["8がつの|うみ", "8月の海"]] },
+  { id: "a4", level: "上級", icons: "もじ", words: "Tシャツ", group: "混ざった言葉", name: "かなと英字", all: true, items: [
+    ["Aぐみ", "A組"], ["Tしゃつ", "Tシャツ"], ["Mさいず", "Mサイズ"], ["えいごの|book", "英語の book"], ["CDを|きく", "CDを聴く"], ["PCを|ひらく", "PCを開く"]] },
+  { id: "a5", level: "上級", icons: "ながれぼし", words: "きらきら☆", group: "混ざった言葉", name: "記号の入った言葉", all: true, items: [
+    ["きらきら☆", "きらきら☆"], ["うたう♪", "歌う♪"], ["50%おふ", "50%オフ"], ["#ゆうやけ", "#夕焼け"], ["3×4=12", "かけ算"], ["25°C", "気温"], ["「はい」", "「はい」"], ["10〜12じ", "10〜12時"]] },
+  { id: "a6", level: "上級", icons: "おちゃ", words: "750円", group: "混ざった文", name: "かなと英数字の文", all: true, items: [
+    ["あしたは|10じに|しゅうごう！", "明日は10時に集合！"],
+    ["Tしゃつを|2まい|かいました。", "Tシャツを2枚買いました。"],
+    ["おちゃと|けーきで|750えんです。", "お茶とケーキで750円です。"]] },
+  { id: "a7", level: "上級", icons: "きゃんどる", words: "7時", group: "混ざった文", name: "記号も入った文", all: true, items: [
+    ["BGMを|ききながら、|30ぷん|よみました♪", "BGMを聴きながら、30分読みました♪"],
+    ["きおんは|25°Cで、|よい|てんきです。", "気温は25°Cで、よい天気です。"],
+    ["Happy |Birthday!|けーきは|7じに|たべよう。", "Happy Birthday! ケーキは7時に食べよう。"]] },
+];
+// 記号は形だけでは見分けにくいので、読み方を添える。
+const NAMES = {
+  "@": "アットマーク", "#": "シャープ", "/": "スラッシュ", "&": "アンド", _: "アンダーバー", "'": "アポストロフィー", '"': "引用符", "(": "かっこ", ")": "かっこ閉じ",
+  ".": "ピリオド", ",": "カンマ", "?": "疑問符", "!": "感嘆符", "☆": "星", "♪": "音符", "→": "右矢印", "¥": "円", $: "ドル", "€": "ユーロ", "%": "パーセント", "°": "度",
+  "○": "丸", "*": "アスタリスク", "・": "中点", "+": "足す", "×": "掛ける", "÷": "割る", "<": "小なり", "=": "イコール", ">": "大なり",
+  "「": "かぎかっこ", "」": "かぎかっこ閉じ", ":": "コロン", "〜": "波線", "…": "三点リーダー", "-": "ハイフン", "[": "角かっこ", "]": "角かっこ閉じ",
+};
+const lone = char => [char, NAMES[char] ?? ""];
+const THRESHOLD = 20;      // この距離（CSS px）以上でフリックとみなす
+const HESITATION = 2000;   // この時間（ミリ秒）進まなければガイドを出す。誤答ならすぐ出す
+// 点数 = 正確さ × (80 + 速さの点)。速さの点は、1分に FAST 打で満点の 20、SLOW 打以下で 0。
+const FAST = 60, SLOW = 10;
+const ARRIVAL = 600;       // 最後のお題のあと、星が右端に着くのを見せてから結果に移る（ミリ秒）
+// 文字ごとの記録。1回ごとに古い分を FADE 倍に薄め、最近の結果を重く見る。間違いは 1、手が止まったら STALL と数える。
+const FADE = .85, STALL = .6;
+const STORE = "flick-lesson";
+const $ = id => document.getElementById(id);
+const active = new Map();
+// base は「次のコースへ」の基準。苦手だけの練習でも、もとのコースを指す。
+let course, base, items, index, position, stage, chars, typed, strokes, total, startedAt, missed, misses, weak, notice, guided, guideTimer, ending, stalled, plane = "かな";
+
+const directionOf = (dx, dy) =>
+  Math.hypot(dx, dy) < THRESHOLD ? 0 :
+  Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 3) : (dy < 0 ? 2 : 4);
+const lettersOf = text => [...text.replaceAll("|", "")];
+const shuffle = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+// 文字が出来上がるまでの途中の形。例: ぱ → は・ば・ぱ
+function formsOf(char) {
+  if (/[A-Z]/.test(char)) return [char.toLowerCase(), char];
+  const change = CHANGES.find(c => c.indexOf(char) > 0);
+  return change ? change.slice(0, change.indexOf(char) + 1) : [char];
+}
+const strokeOf = (char, stage) => !stage ? formsOf(char)[0] : /[A-Z]/.test(char) ? CASE : MARK;
+// 次に押すもの。今の面になければ、面の切り替え。
+function needed() {
+  const stroke = strokeOf(chars[position], stage);
+  return inPlane(plane, stroke) ? stroke : SWITCH;
+}
+
+// 記録はこの端末のブラウザだけに残す。保存できない設定でも練習は続けられる。
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; }
+}
+function save(change) {
+  try { localStorage.setItem(STORE, JSON.stringify({ ...load(), ...change })); } catch {}
+}
+
+// { 文字: { n: 打った回数, seen: 薄めた回数, bad: 薄めた苦手の量, as: { 打ち間違えた文字: 薄めた回数 } } }
+// 書き込みは入力の合間を避け、画面を移るときと離れるときにまとめる。
+const letters = load().letters ?? {};
+let unsaved = false;
+function record(char, bad) {
+  const was = letters[char] ?? { n: 0, seen: 0, bad: 0, as: {} };
+  for (const other in was.as) if ((was.as[other] *= FADE) < .1) delete was.as[other];
+  letters[char] = { n: was.n + 1, seen: was.seen * FADE + 1, bad: was.bad * FADE + bad, as: was.as };
+  unsaved = true;
+}
+function mistook(char, stroke) {
+  const was = letters[char] ??= { n: 0, seen: 0, bad: 0, as: {} };
+  if (![MARK, CASE, SPACE].includes(stroke)) was.as[stroke] = (was.as[stroke] ?? 0) + 1;
+  unsaved = true;
+}
+function keep() {
+  if (unsaved) save({ letters });
+  unsaved = false;
+}
+document.addEventListener("visibilitychange", keep);
+addEventListener("pagehide", keep);
+
+const element = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
+function makeKey(row, place, className, label, name) {
+  const key = document.createElement("div");
+  key.className = `key ${className}`;
+  key.row = row;
+  key.name = name; // 案内の文で使う呼び名
+  [key.style.gridColumn, key.style.gridRow] = place;
+  key.append(...label);
+  row.slice(1).forEach((char, n) => {
+    const petal = document.createElement("span");
+    petal.className = "petal";
+    petal.dataset.dir = n + 1;
+    petal.textContent = char;
+    key.append(petal);
+  });
+  $("keys").append(key);
+  return key;
+}
+const keys = Object.entries(PLANES).flatMap(([name, { rows }]) => rows.map((row, i) => {
+  const last = i > 9, digit = /\d/.test(row[0]), wide = name !== "かな" && !digit;
+  const text = digit ? row[0] : wide || row[0] === "、" ? row.join("").toUpperCase().replace("A/A", CASE).replace("？！", "?!") : row[0];
+  const key = makeKey(row, PLACES[i], [last && "marks", row[0] === MARK && "mark", wide && "wide", digit && "digit"].filter(Boolean).join(" "),
+    digit ? [text, element("small", row.slice(1).join(""))] : [text], wide ? text : row[0]);
+  key.plane = name;
+  return key;
+}));
+// どの面でも同じ場所にあるキー。使うコースでだけ出す。
+const switchKey = makeKey([SWITCH], [1, 3], "side", [""], "");
+const spaceKey = makeKey([SPACE], [5, 2], "side", ["空白"], "空白");
+keys.push(switchKey, spaceKey);
+
+function setPlane(name) {
+  plane = name;
+  keys.forEach(key => { if (key.plane) key.hidden = key.plane !== plane; });
+  switchKey.firstChild.textContent = switchKey.name = PLANES[PLANES[plane].next].label;
+}
+const keyFor = stroke => keys.find(key => !key.hidden && key.row.includes(stroke));
+
+function button(className, text, note, action) {
+  const node = document.createElement("button");
+  node.className = className;
+  node.append(text);
+  if (note) node.append(Object.assign(document.createElement("small"), { textContent: note }));
+  node.addEventListener("click", action);
+  return node;
+}
+// BGM の切り替え。選んだ状態は端末に覚える。
+const musicOn = () => load().bgm ?? true;
+function musicButton(node, label) {
+  node.className = "music";
+  node.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/><path class="slash" d="M3 3l18 18"/></svg>' + (label ? "<span></span>" : "");
+  node.addEventListener("click", () => { save({ bgm: !musicOn() }); Sound.music(musicOn()); paintMusic(); });
+  return node;
+}
+function paintMusic() {
+  document.querySelectorAll(".music").forEach(node => {
+    node.setAttribute("aria-pressed", musicOn());
+    node.setAttribute("aria-label", "BGM");
+    if (node.querySelector("span")) node.querySelector("span").textContent = musicOn() ? "BGM オン" : "BGM オフ";
+  });
+}
+const following = c => COURSES[COURSES.indexOf(c) + 1];
+
+function view(name) {
+  for (const id of ["home", "focus", "practice", "result"]) $(id).hidden = id !== name;
+  $("keys").hidden = name !== "practice";
+  clearTimeout(ending);
+  keep();
+  if (name !== "practice") {
+    clearTimeout(guideTimer);
+    for (const id of [...active.keys()]) lift(id);
+    guided = false;
+    showGuide();
+  }
+  $(name).scrollTop = 0;
+}
+
+// ♪ の後ろの U+FE0E は、絵文字にせず文字として表示させる印。
+function title() {
+  const node = element("h1", "", "title");
+  node.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS.ながれぼし}</svg><span>flick lesson♪\uFE0E</span>`;
+  return node;
+}
+
+// タブごとの「続きから」。next は、タブを分ける前の記録（初級）。
+function nextOf(level) {
+  const { next, nexts = {} } = load(), id = nexts[level] ?? (level === "初級" && !(level in nexts) ? next : undefined);
+  return COURSES.find(c => c.id === id);
+}
+const saveNext = c => save({ nexts: { ...load().nexts, [levelOf(c)]: c.id } });
+
+function tabs(level, tidying) {
+  const list = element("div", "", "tabs");
+  list.setAttribute("role", "tablist");
+  for (const name of LEVELS) {
+    const tab = button("", name, "", () => { save({ level: name }); home(tidying); });
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", name === level);
+    list.append(tab);
+  }
+  return list;
+}
+
+// 末尾の指定は LINE 用。LINE 内のブラウザではなく、Safari などで開いてもらう。
+const SHARED = "https://kiyohara.github.io/flick-lesson/?openExternalBrowser=1";
+async function share(e) {
+  const label = e.currentTarget.firstChild;
+  if (navigator.share) {
+    try { return await navigator.share({ title: "flick lesson♪", text: "iPhone のフリック入力を練習できるページです。", url: SHARED }); }
+    catch (error) { if (error.name === "AbortError") return; }
+  }
+  try {
+    await navigator.clipboard.writeText(SHARED);
+    label.textContent = "リンクをコピーしました";
+    setTimeout(() => label.textContent = "友だちに教える", 2500);
+  } catch { prompt("このリンクをコピーして送ってください", SHARED); }
+}
+
+// tidying: 修了と点数を消すコースを選んでいるとき
+function home(tidying = false) {
+  const { done = [], scores = {}, level = "初級" } = load();
+  const courses = COURSES.filter(c => levelOf(c) === level), finished = courses.filter(c => done.includes(c.id)).map(c => c.id);
+  const resume = nextOf(level), first = resume ?? courses[0];
+  const tools = element("div", "", "tools");
+  tools.append(done.length ? button("quiet", tidying ? "‹ 戻る" : "記録の整理", "", () => home(!tidying)) : "",
+    musicButton(document.createElement("button"), true));
+  if (!done.length) tools.style.justifyContent = "flex-end";
+  $("home").replaceChildren(tools, tidying ? element("h1", "記録の整理") : title(), tabs(level, tidying));
+  if (!tidying) $("home").append(button("primary", resume ? "続きから" : "はじめる", `${first.group}　${first.name}`, () => open(first)));
+  else if (!finished.length) $("home").append(element("p", `${level}には、修了したコースがまだありません`, "guide"));
+  else $("home").append(element("p", "修了と点数を消すコースを選んでください。集中練習の単語は残ります", "guide"),
+    button("plain all", `${level}をすべてリセット`, "", () => reset(finished, `${level}で修了した${finished.length}コースの記録をすべて消します。元に戻せません。`)));
+  if (!tidying) {
+    const count = registered().length;
+    $("home").append(button("plain focus", "集中練習", count ? `登録した単語 ${count}個` : "苦手な単語を登録して練習", () => focus()));
+  }
+  let group, cards;
+  for (const c of courses) {
+    if (c.group !== group) {
+      cards = element("div", "", "cards");
+      $("home").append(element("h2", group = c.group), cards);
+    }
+    const names = c.icons.split(" "), icons = element("span", "", names.length > 2 ? "icons three" : "icons");
+    icons.innerHTML = names.map(name => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[name]}</svg>`).join("");
+    const complete = done.includes(c.id), score = scores[c.id], points = score === undefined ? "点数なし" : `${score}点`;
+    const card = button("course", icons, "", () => tidying ? reset([c.id], `「${c.name}」の修了${score === undefined ? "" : `と点数（${points}）`}を消します。元に戻せません。`) : open(c));
+    card.append(element("span", c.name), element("span", c.words ?? names.join("・"), "words"));
+    if (complete) card.append(tidying ? element("span", "リセット", "badge reset") : badge(score));
+    card.disabled = tidying && !complete;
+    cards.append(card);
+  }
+  if (!tidying) $("home").append(button("quiet share", "友だちに教える", "", share));
+  paintMusic();
+  view("home");
+}
+
+function badge(score) {
+  const node = element("span", "", score === undefined ? "badge none" : "badge");
+  node.append(...score === undefined ? ["修了 点数なし"] : [stars(score), `${score}点`]);
+  return node;
+}
+
+// 点数を星3つで表す。ミスがあれば正確さが1未満になり、点数は切り捨てなので、100点（星3つ）にはならない。
+function stars(score) {
+  const count = [60, 80, 100].filter(line => score >= line).length, node = element("span", "", "stars");
+  node.setAttribute("role", "img");
+  node.setAttribute("aria-label", `星${count}つ`);
+  node.innerHTML = [0, 1, 2].map(i => `<svg viewBox="18 3 28 28"${i < count ? "" : ' class="off"'}>${ICONS.ほし}</svg>`).join("");
+  return node;
+}
+
+// 元に戻せない操作の前に確かめる。
+function confirmThen(text, action) {
+  const [cancel, accept] = $("confirm").querySelectorAll("button");
+  $("confirm").querySelector("p").textContent = text;
+  cancel.onclick = () => $("confirm").close();
+  accept.onclick = () => { $("confirm").close(); action(); };
+  $("confirm").showModal();
+}
+
+// 選んだコースを未修了に戻す。集中練習の単語と、文字ごとの記録には触れない。
+function reset(ids, text) {
+  confirmThen(text, () => {
+    const { done = [], scores = {}, nexts = {} } = load(), left = done.filter(id => !ids.includes(id)), top = $("home").scrollTop;
+    for (const id of ids) delete scores[id];
+    // そのタブの修了がひとつもなくなったら、「続きから」も最初に戻す。
+    const level = levelOf(COURSES.find(c => c.id === ids[0]));
+    if (!COURSES.some(c => levelOf(c) === level && left.includes(c.id))) nexts[level] = null;
+    save({ done: left, scores, nexts });
+    home(left.length > 0);
+    $("home").scrollTop = top;
+  });
+}
+
+// ---- 集中練習 ----
+const LIMIT = 50, LONGEST = 20, SESSION = 10, PICKS = 5;
+const registered = () => load().words ?? [];  // [かな, 見出し] の並び
+const typable = char => char !== "|" && Object.keys(PLANES).some(name => inPlane(name, strokeOf(char, 0)));
+
+// 最近の結果で苦手な文字を、苦手な順に返す。上達すると割合が下がって外れる。
+function weakLetters() {
+  return Object.entries(letters).filter(([char, v]) => /[ぁ-んー]/.test(char) && v.n >= 2 && v.bad / v.seen >= .2)
+    .sort(([, a], [, b]) => b.bad / (b.seen + 1) - a.bad / (a.seen + 1)).map(([char]) => char).slice(0, 8);
+}
+function reasonFor(char) {
+  const [other, count] = Object.entries(letters[char].as).sort((a, b) => b[1] - a[1])[0] ?? [];
+  return count >= 1 ? `「${char}」を「${other}」と打ち間違えやすい` : `「${char}」が苦手`;
+}
+// 苦手な文字を順に回り、その文字を含む単語を1つずつ選ぶ。ほかの苦手も入っている単語を先にする。
+function suggestions(skip) {
+  const known = new Set(registered().map(([kana]) => kana)), weak = weakLetters(), picked = [];
+  const pools = weak.map(char => WORDS.filter(([kana]) => kana.includes(char) && !known.has(kana))
+    .sort(([a], [b]) => weak.filter(c => b.includes(c)).length - weak.filter(c => a.includes(c)).length));
+  for (let round = 0; pools.some(pool => pool.length > round); round++)
+    pools.forEach((pool, i) => {
+      const word = pool[round];
+      if (word && !picked.some(p => p.word === word)) picked.push({ word, reason: reasonFor(weak[i]) });
+    });
+  const start = picked.length > PICKS ? skip * PICKS % picked.length : 0;
+  return { list: [...picked, ...picked].slice(start, start + Math.min(PICKS, picked.length)), more: picked.length > PICKS };
+}
+
+// 登録できればその単語を、できなければ理由を返す。
+function check(input) {
+  // 全角の英数字は半角に、カタカナはひらがなにそろえる。英語だけなら、言葉の間の空白を残す。
+  const plain = input.normalize("NFC").replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
+  const kana = /^[\x20-\x7e　]*$/.test(plain) ? plain.replace(/[\s　]+/g, " ")
+    : plain.replace(/[\s　]/g, "").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replaceAll("!", "！").replaceAll("?", "？");
+  const bad = [...new Set([...kana].filter(char => !typable(char)))];
+  if (!kana) return { error: "単語をひらがなで入力してください" };
+  if (bad.length) return { error: `「${bad.slice(0, 5).join("」「")}」は、練習できません。ひらがなか英数字で入力してください` };
+  if ([...kana].length > LONGEST) return { error: `${LONGEST}文字までで入力してください` };
+  if (registered().some(([word]) => word === kana)) return { error: `「${kana}」は登録済みです` };
+  if (registered().length >= LIMIT) return { error: `登録できるのは${LIMIT}個までです。どれかを外してから登録してください` };
+  return { kana };
+}
+
+function wordRow([kana, caption], note, action) {
+  const row = element("div", "", "row"), text = element("p", kana);
+  if (caption && caption !== kana) text.append(element("span", caption));
+  if (note) text.append(element("small", note));
+  row.append(text, action);
+  return row;
+}
+
+// skip は、おすすめを何組めくったか。
+function focus({ skip = 0, status = "", undo } = {}) {
+  const words = registered(), top = $("focus").hidden ? 0 : $("focus").scrollTop, tools = element("div", "", "tools");
+  const again = change => focus({ skip, ...change });
+  tools.append(button("quiet", "‹ コース一覧", "", () => home()), musicButton(document.createElement("button"), true));
+  $("focus").replaceChildren(tools, element("h1", "集中練習"));
+  $("focus").append(words.length ? button("primary", "はじめる", words.length > SESSION ? `登録した${words.length}個から${SESSION}個` : `登録した単語 ${words.length}個`, focusDrill)
+    : element("p", "苦手な単語を登録すると、まとめて練習できます", "note"));
+
+  $("focus").append(element("h2", "おすすめ"));
+  const { list, more } = suggestions(skip), count = Object.values(letters).reduce((n, v) => n + v.n, 0);
+  if (list.length) {
+    for (const { word, reason } of list)
+      $("focus").append(wordRow(word, reason, button("small", "登録", "", () => {
+        const { error } = check(word[0]);
+        if (!error) save({ words: [...registered(), word] });
+        again({ status: error ?? `「${word[0]}」を登録しました` });
+      })));
+    if (more) $("focus").append(button("quiet", "ほかの候補を見る", "", () => focus({ skip: skip + 1 })));
+  } else $("focus").append(element("p", count < 40 ? "記録がまだ少ないので、おすすめはありません。コースを練習すると、苦手な文字を含む単語をここに出します"
+    : weakLetters().length ? "おすすめの単語は、すべて登録済みです" : "今のところ、苦手な文字は見つかっていません", "note"));
+
+  $("focus").append(element("h2", "自分で登録"));
+  const form = document.createElement("form"), input = document.createElement("input"), send = element("button", "登録", "small");
+  Object.assign(input, { type: "text", placeholder: "ひらがなで入力", autocomplete: "off", enterKeyHint: "done", maxLength: 60, autocapitalize: "none" });
+  input.setAttribute("aria-label", "登録する単語");
+  input.setAttribute("autocorrect", "off");
+  form.append(input, send);
+  const line = element("p", status, "status");
+  line.setAttribute("role", "status");
+  if (undo) line.append(button("", "元に戻す", "", () => { save({ words: undo }); again(); }));
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const { kana, error } = check(input.value);
+    if (error) return void (line.textContent = error);
+    save({ words: [...registered(), [kana, ""]] });
+    again({ status: `「${kana}」を登録しました` });
+  });
+  $("focus").append(form, line, element("h2", `登録した単語　${words.length}`));
+  if (!words.length) $("focus").append(element("p", "まだありません", "note"));
+  for (const word of [...words].reverse())
+    $("focus").append(wordRow(word, "", button("small", "外す", "", () => {
+      save({ words: registered().filter(([kana]) => kana !== word[0]) });
+      again({ status: `「${word[0]}」を外しました`, undo: words });
+    })));
+  if (count) $("focus").append(button("quiet", "苦手の記録を消す", "", () =>
+    confirmThen("おすすめに使う、文字ごとの苦手の記録を消します。登録した単語と、コースの修了や点数は残ります。元に戻せません。", () => {
+      for (const char in letters) delete letters[char];
+      save({ letters });
+      focus();
+    })));
+  paintMusic();
+  view("focus");
+  $("focus").scrollTop = top;
+}
+
+function focusDrill() {
+  const words = shuffle(registered()).slice(0, SESSION);
+  base = undefined;
+  open({ drill: true, focus: true, name: "集中練習", items: words });
+}
+
+function itemsOf(c) {
+  if (c.items) return c.items;
+  let list = [...c.chars];
+  if (c.pick) {
+    list = [];
+    for (let i = 0; i < c.pick.length; i += 2) list.push(...shuffle([...c.pick[i]]).slice(0, c.pick[i + 1]));
+  }
+  return shuffle(list).map(lone);
+}
+
+function open(next) {
+  course = next;
+  if (!course.drill) {
+    base = course;
+    saveNext(course);
+    save({ level: levelOf(course) });
+  }
+  items = itemsOf(course);
+  total = items.reduce((n, [text]) => n + lettersOf(text).length, 0);
+  index = typed = strokes = misses = 0;
+  startedAt = null;
+  weak = new Map();
+  const text = course.chars ?? course.items.map(([text]) => text).join("");
+  const used = new Set(lettersOf(text).flatMap(char => formsOf(char).map((_, i) => strokeOf(char, i))));
+  const start = course.plane ?? "かな", several = [...used].some(stroke => !inPlane(start, stroke));
+  keys.forEach(key => key.classList.toggle("unused", !course.all && !key.row.some(char => used.has(char))));
+  switchKey.classList.toggle("unused", !several);
+  spaceKey.classList.toggle("unused", !used.has(SPACE));
+  setPlane(start);
+  $("name").textContent = course.name;
+  meter(); // 隠れているうちに左端へ戻し、前のコースの続きから動いて見えないようにする
+  view("practice");
+  say("", "");
+  ask();
+}
+
+// 苦手な文字を3回ずつ、同じ文字がなるべく続かないように出す。
+function drill(letters) {
+  open({ drill: true, plane: course.plane, name: "苦手な文字", chars: letters.join(""), items: [1, 2, 3].flatMap(() => shuffle(letters)).map(lone) });
+}
+
+const single = () => chars.length === 1;
+
+// 次のお題を並べる。
+function ask() {
+  const [text, caption] = items[index], target = $("target");
+  chars = lettersOf(text);
+  position = 0;
+  $("count").textContent = `${index + 1} / ${items.length}`;
+  $("caption").textContent = caption;
+  $("caption").hidden = !caption;
+  target.className = single() ? "single" : chars.length <= 6 ? "short" : "";
+  target.replaceChildren(...[...text].map(c => c === "|" ? document.createElement("wbr") : element("span", c === SPACE ? "\u00a0" : c === "♪" ? "♪\uFE0E" : c)));
+  letter();
+}
+
+function letter() {
+  stage = 0;
+  missed = stalled = false;
+  next();
+}
+
+// 打ち終えた割合だけメーターを伸ばし、先端の星を進める。動きは CSS に任せ、入力は待たせない。
+function meter() {
+  const [fill, runner] = $("bar").children;
+  fill.style.transform = `scaleX(${typed / total})`;
+  runner.style.transform = `translateX(${typed / total * 100}%)`;
+}
+
+// 今の文字に印を付け、ガイドの待ち時間を数え直す。
+function next() {
+  $("target").querySelectorAll("span").forEach((span, i) =>
+    span.className = i < position ? "done" : i > position ? "" : stage ? "now half" : "now");
+  meter();
+  clearTimeout(guideTimer);
+  guided = false;
+  showGuide();
+  showHint();
+  guideTimer = setTimeout(hesitate, HESITATION);
+}
+
+// 単語と文では、手が止まったときだけ打ち方を言葉でも示す。面の切り替えは気づきにくいので、いつも示す。
+function showHint() {
+  const stroke = needed(), key = keyFor(stroke);
+  $("hint").textContent = stroke === SWITCH ? `「${key.name}」で切り替え`
+    : single() || guided ? `「${key.name}」を${MOVES[key.row.indexOf(stroke)]}` : "";
+}
+
+const stumble = () => weak.set(chars[position], (weak.get(chars[position]) ?? 0) + 1);
+// 最初の1文字は画面を見ている時間なので、手が止まっても苦手に数えない。
+function hesitate() {
+  if (startedAt !== null) {
+    stumble();
+    stalled = true;
+  }
+  help();
+}
+function help() {
+  clearTimeout(guideTimer);
+  guided = true;
+  showGuide();
+  showHint();
+}
+
+// 指で触れている間は隠し、離してもまだ正解していなければ動きの最初から見せる。
+function showGuide() {
+  const guide = $("guide");
+  guide.hidden = !guided || active.size > 0;
+  document.querySelector(".guided")?.classList.remove("guided");
+  if (guide.hidden) return;
+  const char = chars[position], stroke = needed(), key = keyFor(stroke);
+  const dir = key.row.indexOf(stroke), box = key.getBoundingClientRect();
+  key.classList.add("guided");
+  guide.querySelector(".dest").textContent = stroke === SWITCH ? "" : formsOf(char)[stage];
+  const [x, y] = [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1]][dir];
+  guide.dataset.dir = dir;
+  guide.style.left = `${box.left + box.width / 2}px`;
+  guide.style.top = `${box.top + box.height / 2}px`;
+  guide.style.setProperty("--dx", `${x * box.width}px`);
+  guide.style.setProperty("--dy", `${y * box.height}px`);
+  guide.style.setProperty("--dist", `${Math.abs(x) * box.width + Math.abs(y) * box.height}px`);
+  guide.style.setProperty("--turn", `${[0, 180, -90, 0, 90][dir]}deg`);
+}
+
+function say(text, kind) {
+  clearTimeout(notice);
+  $("message").textContent = text;
+  $("message").className = kind;
+}
+
+function answer(stroke) {
+  if (index === items.length) return; // 結果に移る途中
+  const char = chars[position], need = needed();
+  // 面の切り替えはいつでもでき、必要のないときに押しても間違いに数えない。
+  if (stroke === SWITCH) {
+    if (need === SWITCH) strokes++;
+    Sound.play("tap");
+    setPlane(PLANES[plane].next);
+    if ($("message").className === "ng") say("", "");
+    return next();
+  }
+  if (stroke !== need) {
+    if (!missed) misses++;
+    missed = true;
+    mistook(char, stroke);
+    stumble();
+    Sound.play("wrong");
+    say([MARK, CASE, SPACE].includes(stroke) ? `「${stroke === SPACE ? "空白" : stroke}」が押されました` : `「${stroke}」が入力されました`, "ng");
+    help();
+    return;
+  }
+  if ($("message").className === "ng") say("", "");
+  const last = stage === formsOf(char).length - 1 && position === chars.length - 1;
+  Sound.play(last && index === items.length - 1 ? "finish" : last && !single() ? "clear" : "tap");
+  strokes++;
+  if (++stage < formsOf(char).length) return next();
+  typed++;
+  record(char, missed ? 1 : stalled ? STALL : 0);
+  if (++position < chars.length) return letter();
+  // 待たずに次のお題を出す。正解の表示は次のお題と並べて短く残す。
+  const [text, caption] = items[index];
+  if (++index === items.length) return finish();
+  ask();
+  const long = lettersOf(text).length > 1;
+  say(long ? `「${caption || text}」を入力しました` : `「${char}」正解です`, "ok");
+  notice = setTimeout(say, long ? 1200 : 700, "", "");
+}
+
+function finish() {
+  const seconds = Math.max(1, Math.round((performance.now() - startedAt) / 1000));
+  clearTimeout(guideTimer);
+  guided = false;
+  showGuide();
+  $("hint").textContent = "";
+  $("target").querySelectorAll("span").forEach(span => span.className = "done");
+  meter();
+  const hard = [...weak].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([char]) => char);
+  const after = base && following(base), accuracy = (typed - misses) / typed;
+  const speed = Math.min(1, Math.max(0, (strokes / seconds * 60 - SLOW) / (FAST - SLOW)));
+  const score = Math.floor(accuracy * (80 + 20 * speed)), { done = [], scores = {} } = load(), best = scores[course.id];
+  if (!course.drill) {
+    saveNext(after && levelOf(after) === levelOf(course) ? after : COURSES.find(c => levelOf(c) === levelOf(course)));
+    save({ done: [...new Set([...done, course.id])], scores: { ...scores, [course.id]: Math.max(score, best ?? 0) } });
+  }
+  const list = document.createElement("dl"), minutes = Math.floor(seconds / 60);
+  for (const [name, value] of [
+    ["時間", (minutes ? `${minutes}分` : "") + `${seconds % 60}秒`],
+    ["正確さ", `${Math.floor(accuracy * 100)}%`],
+    ["苦手だった文字", hard.join("　") || "なし"]]) list.append(element("dt", name), element("dd", value));
+  if (!course.drill) {
+    const points = element("dd", `${score}点`);
+    if (best !== undefined) points.append(element("small", score > best ? "最高点を更新しました" : `最高点 ${best}点`, "best"));
+    list.prepend(element("dt", "点数"), points);
+  }
+  const repeat = course;
+  $("result").replaceChildren(element("h1", "お疲れさまでした"), element("p", course.name, "name"), course.drill ? "" : stars(score), list);
+  if (after) $("result").append(button("primary", "次のコースへ", `${after.group}　${after.name}`, () => open(after)));
+  if (hard.length) $("result").append(button("plain", "苦手な文字だけ練習", "", () => drill(hard)));
+  $("result").append(button("plain", "もう一度", "", () => repeat.focus ? focusDrill() : open(repeat)), repeat.focus ? button("plain", "集中練習に戻る", "", () => focus()) : "", button("plain", "コース一覧", "", () => home()));
+  ending = setTimeout(view, ARRIVAL, "result");
+}
+
+function show(touch, dir) {
+  touch.key.querySelectorAll(".petal").forEach(p => p.classList.toggle("on", +p.dataset.dir === dir));
+}
+
+$("keys").addEventListener("pointerdown", e => {
+  const key = e.target.closest(".key");
+  if (!key) return;
+  startedAt ??= performance.now();
+  // 次のキーに触れたら、まだ離していない前の文字を先に確定する。
+  for (const id of [...active.keys()]) commit(id);
+  if ($("practice").hidden) return;
+  $("keys").setPointerCapture(e.pointerId);
+  active.set(e.pointerId, { key, x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+  key.classList.add("down");
+  showGuide();
+});
+function track(e) {
+  const touch = active.get(e.pointerId);
+  if (!touch) return;
+  touch.dx = e.clientX - touch.x;
+  touch.dy = e.clientY - touch.y;
+  show(touch, directionOf(touch.dx, touch.dy));
+}
+function lift(id) {
+  const touch = active.get(id);
+  if (!touch) return;
+  active.delete(id);
+  show(touch, 0);
+  touch.key.classList.remove("down");
+  showGuide();
+  return touch;
+}
+function commit(id) {
+  const touch = lift(id);
+  if (!touch) return;
+  // 「゛゜小」は向きがないので、指が少し動いてもタップとして扱う。
+  const stroke = touch.key.row[touch.key.row.length > 1 ? directionOf(touch.dx, touch.dy) : 0];
+  if (stroke) answer(stroke);
+}
+$("keys").addEventListener("pointermove", track);
+$("keys").addEventListener("pointerup", e => { track(e); commit(e.pointerId); });
+$("keys").addEventListener("pointercancel", e => lift(e.pointerId));
+$("back").addEventListener("click", () => course.focus ? focus() : home());
+musicButton(document.querySelector("#practice .music"));
+Sound.music(musicOn());
+
+// 練習中は touch-action だけに頼らず、スクロールと拡大の既定動作も止める。
+for (const type of ["touchstart", "touchmove"])
+  document.addEventListener(type, e => {
+    if (e.target.closest("#practice, #keys") && !e.target.closest("button")) e.preventDefault();
+  }, { passive: false });
+for (const type of ["gesturestart", "dblclick", "contextmenu"])
+  document.addEventListener(type, e => e.preventDefault(), { passive: false });
+$("bar").lastElementChild.innerHTML = `<svg viewBox="18 3 28 28">${ICONS.ほし}</svg>`;
+home();
+</script>
+</body>
+</html>

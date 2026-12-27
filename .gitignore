@@ -1,0 +1,5 @@
+.DS_Store
+__pycache__/
+
+# 手持ちの音源は再配布になるので公開しない
+/public/bgm.*
