@@ -118,12 +118,17 @@ dialog .danger { color: var(--key); background: var(--accent); border-color: var
   word-break: keep-all; line-break: strict; text-wrap: balance; color: var(--soft);
 }
 #target.short { font-size: 40px; }
-#target.single { font-size: 84px; line-height: 1.5; letter-spacing: 0; margin: 0; }
+#target.single { font-size: 84px; line-height: 1.5; letter-spacing: 0; margin: 6px 0 10px; }
 #target .done { color: #aaa398; }
-#target .now { color: var(--ink); font-weight: 400; box-shadow: inset 0 -2px var(--accent); }
+#target .now { color: var(--ink); font-weight: 400; border-radius: 4px; background: var(--key); box-shadow: inset 0 0 0 1.5px var(--accent); }
 /* 濁点などの前の文字まで打てたところ */
 #target .now.half { color: var(--accent); }
-#target.single .now { font-weight: 300; box-shadow: none; }
+/* 小さい文字を大きさと位置で見分けられるよう、1文字のお題は原稿用紙のようなマスに入れる。 */
+#target.single span {
+  display: inline-block; width: 1.5em; font-weight: 300; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line);
+  background: repeating-linear-gradient(var(--line) 0 3px, transparent 3px 7px) 50% / 1px 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--line) 0 3px, transparent 3px 7px) 50% / 100% 1px no-repeat, var(--key);
+}
 #hint { font-size: 16px; letter-spacing: .06em; min-height: 1.6em; }
 #message { margin-top: 10px; font-size: 14px; letter-spacing: .06em; min-height: 1.6em; color: var(--soft); }
 #message.ng { color: var(--accent); }
@@ -244,6 +249,10 @@ dialog .danger { color: var(--key); background: var(--accent); border-color: var
   #message { margin-top: 2px; }
   #keys { grid-auto-rows: 50px; }
 }
+@media (max-height: 500px) {
+  #target.single { font-size: 54px; margin: 2px 0 4px; }
+  #message { margin-top: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   #guide *, .key.guided { animation-play-state: paused !important; animation-delay: -1.8s !important; }
 }
@@ -355,7 +364,10 @@ const NAMES = {
   "○": "丸", "*": "アスタリスク", "・": "中点", "+": "足す", "×": "掛ける", "÷": "割る", "<": "小なり", "=": "イコール", ">": "大なり",
   "「": "かぎかっこ", "」": "かぎかっこ閉じ", ":": "コロン", "〜": "波線", "…": "三点リーダー", "-": "ハイフン", "[": "角かっこ", "]": "角かっこ閉じ",
 };
-const lone = char => [char, NAMES[char] ?? ""];
+// 形が同じで大きさだけが違う文字は、言葉でも区別する。
+const small = char => /[ぁぃぅぇぉっゃゅょ]/.test(char);
+const nameOf = char => small(char) ? `小さい「${formsOf(char)[0]}」` : `「${char}」`;
+const lone = char => [char, small(char) ? nameOf(char) : /[a-z]/.test(char) ? "小文字" : /[A-Z]/.test(char) ? "大文字" : char === "ー" ? "伸ばす音" : NAMES[char] ?? ""];
 const THRESHOLD = 20;      // この距離（CSS px）以上でフリックとみなす
 const HESITATION = 2000;   // この時間（ミリ秒）進まなければガイドを出す。誤答ならすぐ出す
 // 点数 = 正確さ × (80 + 速さの点)。速さの点は、1分に FAST 打で満点の 20、SLOW 打以下で 0。
@@ -623,7 +635,7 @@ function weakLetters() {
 }
 function reasonFor(char) {
   const [other, count] = Object.entries(letters[char].as).sort((a, b) => b[1] - a[1])[0] ?? [];
-  return count >= 1 ? `「${char}」を「${other}」と打ち間違えやすい` : `「${char}」が苦手`;
+  return count >= 1 ? `${nameOf(char)}を${nameOf(other)}と打ち間違えやすい` : `${nameOf(char)}が苦手`;
 }
 // 苦手な文字を順に回り、その文字を含む単語を1つずつ選ぶ。ほかの苦手も入っている単語を先にする。
 function suggestions(skip) {
@@ -774,7 +786,7 @@ function ask() {
   position = 0;
   $("count").textContent = `${index + 1} / ${items.length}`;
   $("caption").textContent = caption;
-  $("caption").hidden = !caption;
+  $("caption").hidden = !caption && !single(); // 1文字のお題は、マスの位置が動かないよう空けておく
   target.className = single() ? "single" : chars.length <= 6 ? "short" : "";
   target.replaceChildren(...[...text].map(c => c === "|" ? document.createElement("wbr") : element("span", c === SPACE ? "\u00a0" : c === "♪" ? "♪\uFE0E" : c)));
   letter();
@@ -809,7 +821,8 @@ function next() {
 function showHint() {
   const stroke = needed(), key = keyFor(stroke);
   $("hint").textContent = stroke === SWITCH ? `「${key.name}」で切り替え`
-    : single() || guided ? `「${key.name}」を${MOVES[key.row.indexOf(stroke)]}` : "";
+    : single() || guided ? `「${key.name}」を${MOVES[key.row.indexOf(stroke)]}`
+    : small(chars[position]) ? nameOf(chars[position]) : "";
 }
 
 const stumble = () => weak.set(chars[position], (weak.get(chars[position]) ?? 0) + 1);
@@ -888,7 +901,7 @@ function answer(stroke) {
   if (++index === items.length) return finish();
   ask();
   const long = lettersOf(text).length > 1;
-  say(long ? `「${caption || text}」を入力しました` : `「${char}」正解です`, "ok");
+  say(long ? `「${caption || text}」を入力しました` : `${nameOf(char)}正解です`, "ok");
   notice = setTimeout(say, long ? 1200 : 700, "", "");
 }
 
@@ -912,7 +925,7 @@ function finish() {
   for (const [name, value] of [
     ["時間", (minutes ? `${minutes}分` : "") + `${seconds % 60}秒`],
     ["正確さ", `${Math.floor(accuracy * 100)}%`],
-    ["苦手だった文字", hard.join("　") || "なし"]]) list.append(element("dt", name), element("dd", value));
+    ["苦手だった文字", hard.map(char => small(char) ? nameOf(char) : char).join("　") || "なし"]]) list.append(element("dt", name), element("dd", value));
   if (!course.drill) {
     const points = element("dd", `${score}点`);
     if (best !== undefined) points.append(element("small", score > best ? "最高点を更新しました" : `最高点 ${best}点`, "best"));
